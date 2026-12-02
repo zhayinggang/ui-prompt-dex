@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons';
 
 export default {
   id: 'toast-stack',
-  categoryId: 'components',
+  categoryId: 'overlays',
   name: '堆叠轻提示',
   nameEn: 'Stacked Toast Notifications',
   order: 40,

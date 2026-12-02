@@ -70,8 +70,10 @@ export default {
       const onMove = (event: PointerEvent) => {
         cancelAnimationFrame(frameId);
         const rect = card.getBoundingClientRect();
-        card.style.setProperty('--x', `${event.clientX - rect.left}px`);
-        card.style.setProperty('--y', `${event.clientY - rect.top}px`);
+        const px = ((event.clientX - rect.left) / rect.width) * 100;
+        const py = ((event.clientY - rect.top) / rect.height) * 100;
+        card.style.setProperty('--x', `${px.toFixed(1)}%`);
+        card.style.setProperty('--y', `${py.toFixed(1)}%`);
         card.style.setProperty('--spot-opacity', '1');
       };
       const onLeave = () => {

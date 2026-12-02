@@ -32,7 +32,7 @@ export function setButtonLabel(control: HTMLButtonElement, label: string, glyph?
 
 export function platformField(id: string, onChange: (id: string) => void) {
   const field = element('div', 'platform-field');
-  const label = element('label', 'field-label', '目标技术栈');
+  const label = element('label', 'sr-only', '目标技术栈');
   label.htmlFor = id;
   const select = element('select', 'select-control');
   select.id = id;

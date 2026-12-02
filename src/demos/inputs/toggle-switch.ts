@@ -3,7 +3,7 @@ import { element } from '../../ui/dom';
 
 export default {
   id: 'toggle-switch',
-  categoryId: 'micro-interactions',
+  categoryId: 'inputs',
   name: '开关切换',
   nameEn: 'Toggle Switch',
   order: 20,

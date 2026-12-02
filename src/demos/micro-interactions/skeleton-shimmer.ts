@@ -3,7 +3,7 @@ import { button, element } from '../../ui/dom';
 
 export default {
   id: 'skeleton-shimmer',
-  categoryId: 'mask-reveal',
+  categoryId: 'micro-interactions',
   name: '骨架屏扫光',
   nameEn: 'Skeleton Shimmer Loader',
   order: 30,

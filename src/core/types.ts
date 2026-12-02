@@ -1,4 +1,16 @@
-export type CategoryIcon = 'layers' | 'scan' | 'orbit' | 'pointer' | 'droplet' | 'audio' | 'component';
+export type CategoryIcon =
+  | 'layers'
+  | 'scan'
+  | 'orbit'
+  | 'pointer'
+  | 'droplet'
+  | 'audio'
+  | 'component'
+  | 'star'
+  | 'menu'
+  | 'expand'
+  | 'edit'
+  | 'grid';
 
 export interface CategoryDefinition {
   readonly id: string;
@@ -12,6 +24,12 @@ export interface PlatformDefinition {
   readonly id: string;
   readonly name: string;
   readonly instructions: readonly string[];
+  readonly references?: Readonly<Record<string, PlatformReference>>;
+}
+
+export interface PlatformReference {
+  readonly keyword: string;
+  readonly url?: string;
 }
 
 export interface PromptDetails {
@@ -39,6 +57,7 @@ export interface DemoContent {
   readonly explanation: string;
   readonly tags: readonly string[];
   readonly prompt: PromptDetails;
+  readonly references?: Readonly<Record<string, PlatformReference>>;
 }
 
 export interface DemoDefinition extends DemoContent {

@@ -1,50 +1,51 @@
 import { categories, getCategory } from '../core/categories';
+import { composePrompt } from '../core/composer';
 import { routeHash } from '../core/navigation';
 import type { CatalogRoute } from '../core/navigation';
 import { demoKey } from '../core/types';
-import type { DemoKey, LibraryDemo } from '../core/types';
-import { activeControlKey, button, element, restoreControlFocus } from './dom';
+import type { DemoKey, LibraryDemo, PlatformDefinition } from '../core/types';
+import { copyControl } from './clipboard';
+import { activeControlKey, button, element, restoreControlFocus, setButtonLabel } from './dom';
 import { icon } from './icons';
 
 interface CatalogActions {
   changeCategory(id: string): void;
-  toggleFavorites(): void;
   clearFilters(): void;
   selectDemo(key: DemoKey): void;
   toggleFavorite(key: DemoKey): void;
   toggleSelected(key: DemoKey): void;
+  announce(message: string): void;
 }
 
 interface CatalogState {
   readonly demos: readonly LibraryDemo[];
+  readonly matches: readonly LibraryDemo[];
   readonly route: CatalogRoute;
   readonly favorites: ReadonlySet<DemoKey>;
   readonly selection: ReadonlySet<DemoKey>;
+  readonly platform: PlatformDefinition;
 }
 
 export function createCatalogGrid(actions: CatalogActions) {
   const root = element('div', 'catalog');
   const heading = element('h1', 'page-title');
   heading.tabIndex = -1;
-  const count = element('p', 'page-subtitle');
+  const count = element('p', 'catalog-count');
   count.setAttribute('aria-live', 'polite');
   const title = element('div', 'catalog-title');
   title.append(heading, count);
 
-  const filters = element('div', 'catalog-filters');
   const categoryFilters = element('div', 'category-filters');
   categoryFilters.setAttribute('role', 'group');
   categoryFilters.setAttribute('aria-label', '按分类筛选');
-  const categoryButtons = new Map<string, HTMLButtonElement>();
-  for (const { id, name } of [{ id: '', name: '全部' }, ...categories]) {
-    const filter = button(name, 'filter-button');
-    filter.addEventListener('click', () => actions.changeCategory(id));
-    categoryButtons.set(id, filter);
+  const categoryButtons = [{ id: '', name: '全部' }, ...categories].map((category) => {
+    const filter = button(category.name, 'filter-button');
+    filter.addEventListener('click', () => actions.changeCategory(category.id));
     categoryFilters.append(filter);
-  }
-  const favoriteFilter = button('仅看收藏', 'button button-secondary favorite-button', 'star');
-  favoriteFilter.addEventListener('click', actions.toggleFavorites);
-  filters.append(categoryFilters, favoriteFilter);
+    return { ...category, filter };
+  });
+  const filters = element('div', 'catalog-filters');
+  filters.append(title, categoryFilters);
 
   const grid = element('div', 'catalog-grid');
   const empty = element('div', 'empty-panel');
@@ -53,76 +54,84 @@ export function createCatalogGrid(actions: CatalogActions) {
   const clear = button('查看全部词条', 'button button-secondary');
   clear.addEventListener('click', actions.clearFilters);
   empty.append(emptyTitle, emptyDescription, clear);
-  root.append(title, filters, grid, empty);
+  root.append(filters, grid, empty);
 
   function makeCard(demo: LibraryDemo, state: CatalogState): HTMLElement {
     const key = demoKey(demo);
     const category = getCategory(demo.categoryId);
     const card = element('article', 'catalog-card');
-    const link = element('a', 'catalog-card-link');
+    const meta = element('div', 'catalog-card-meta');
+    const badge = element('span', 'catalog-category');
+    if (category) badge.append(icon(category.icon));
+    badge.append(element('span', '', category?.name ?? demo.categoryId));
+    meta.append(badge);
+    if (demo.nameEn) {
+      const englishName = element('span', 'catalog-term', demo.nameEn);
+      englishName.lang = 'en';
+      meta.append(englishName);
+    }
+    const details = element('div', 'catalog-card-details');
+    const summary = element('p', 'catalog-summary');
+    summary.append(element('strong', '', '大白话'), document.createTextNode(demo.explanation));
+    details.append(meta, element('h2', 'catalog-card-title', demo.name), summary);
+
+    const footer = element('div', 'catalog-card-footer');
+    const link = element('a', 'button button-primary catalog-card-link', '体验演示');
     link.href = routeHash({ view: 'workbench', demo: key });
+    link.setAttribute('aria-label', `体验演示：${demo.name}`);
     link.dataset.focusKey = `open:${key}`;
     link.addEventListener('click', (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       actions.selectDemo(key);
     });
-
-    const cover = element('div', 'catalog-cover');
-    cover.dataset.category = demo.categoryId;
-    cover.setAttribute('aria-hidden', 'true');
-    if (demo.coverImage) {
-      const image = element('img');
-      image.src = demo.coverImage;
-      image.alt = '';
-      image.width = 960;
-      image.height = 640;
-      image.loading = 'lazy';
-      cover.append(image);
-    } else {
-      const glyph = element('span', 'catalog-glyph');
-      glyph.append(icon(category?.icon ?? 'component'));
-      cover.append(glyph);
-    }
-    const details = element('div', 'catalog-card-details');
-    details.append(element('h2', 'catalog-card-title', demo.name), element('p', 'catalog-summary', demo.summary));
-    link.append(cover, details);
-
-    const footer = element('div', 'catalog-card-footer');
-    const group = element('div', 'catalog-card-actions');
+    const copy = copyControl({
+      label: '复制',
+      classes: 'button-quiet catalog-copy',
+      readText: () => composePrompt({ demos: [demo], platform: state.platform }),
+      announce: actions.announce,
+    });
+    copy.control.dataset.focusKey = `copy:${key}`;
+    copy.control.title = `复制 ${demo.name} 的 Prompt`;
     const favorited = state.favorites.has(key);
     const selected = state.selection.has(key);
-    const star = button(favorited ? `取消收藏 ${demo.name}` : `收藏 ${demo.name}`, 'icon-button favorite-button', 'star', true);
+    const star = button(favorited ? `取消收藏 ${demo.name}` : `收藏 ${demo.name}`,
+      'icon-button button-secondary favorite-button', 'star', true);
     const add = button(selected ? `移出拼装 ${demo.name}` : `加入拼装 ${demo.name}`,
-      'icon-button add-card-button', selected ? 'check' : 'plus', true);
+      'icon-button button-secondary add-card-button', selected ? 'check' : 'plus', true);
     star.dataset.focusKey = `favorite:${key}`;
     add.dataset.focusKey = `select:${key}`;
     star.setAttribute('aria-pressed', String(favorited));
     add.setAttribute('aria-pressed', String(selected));
     star.addEventListener('click', () => actions.toggleFavorite(key));
     add.addEventListener('click', () => actions.toggleSelected(key));
-    group.append(star, add);
-    footer.append(element('p', 'catalog-category', category?.name ?? demo.categoryId), group);
-    card.append(link, footer);
+    footer.append(link, copy.control, star, add);
+    card.append(details, footer);
     return card;
   }
 
   function update(state: CatalogState): void {
-    const { demos, route } = state;
+    const { demos, matches, route } = state;
     const focusKey = activeControlKey(grid);
     heading.textContent = route.favoritesOnly ? '我的收藏' : '速查网格';
     count.textContent = `${demos.length} 个词条`;
-    for (const [id, filter] of categoryButtons) filter.setAttribute('aria-pressed', String(id === route.category));
-    favoriteFilter.setAttribute('aria-pressed', String(route.favoritesOnly));
+    const counts = new Map<string, number>();
+    for (const { categoryId } of matches) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
+    for (const { id, name, filter } of categoryButtons) {
+      const categoryCount = id ? counts.get(id) ?? 0 : matches.length;
+      const label = `${name} (${categoryCount})`;
+      if (filter.textContent !== label) setButtonLabel(filter, label);
+      filter.setAttribute('aria-pressed', String(id === route.category));
+    }
     grid.hidden = !demos.length;
     empty.hidden = !!demos.length;
     emptyTitle.textContent = route.query || route.category ? '没有找到匹配的词条' : '这里还没有词条';
     emptyDescription.textContent = route.favoritesOnly && !route.query && !route.category
-      ? '在工作台或速查网格点击星标，即可在这里找到它。'
-      : '可以清除筛选条件，继续浏览目录。';
+      ? '点击词条上的星标即可收藏。'
+      : '清除筛选条件即可查看全部词条。';
     grid.replaceChildren(...demos.map((demo) => makeCard(demo, state)));
     if (focusKey && ![...grid.querySelectorAll<HTMLElement>('[data-focus-key]')].some((node) => node.dataset.focusKey === focusKey)) {
-      favoriteFilter.focus({ preventScroll: true });
+      heading.focus({ preventScroll: true });
     } else {
       restoreControlFocus(grid, focusKey);
     }

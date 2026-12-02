@@ -1,3 +1,4 @@
+import canyon from '../../assets/wind-carved-canyon.webp';
 import type { DemoDefinition } from '../../core/types';
 import { element } from '../../ui/dom';
 import { icon } from '../../ui/icons';
@@ -6,66 +7,71 @@ import { play } from '../../ui/preview';
 export default {
   id: 'frosted-panel',
   categoryId: 'liquid-glass',
-  name: '磨砂玻璃面板',
+  name: '克制磨砂玻璃浮层',
   nameEn: 'Frosted Glass Panel',
   order: 10,
-  summary: '通过实时背景模糊、饱和度增益与半透明高光描边，在复杂底图上构筑清晰通透的悬浮层。',
-  explanation: '像隔着一块细腻的毛玻璃看窗外，色彩氛围还在流动，但杂乱轮廓被柔化，玻璃表面的文字依然锐利可读。',
-  tags: ['背景模糊', 'backdrop-filter', '玻璃', '材质', 'glassmorphism', '毛玻璃', 'Acrylic'],
+  summary: '通过实时背景模糊、适度色温保留与 1px 单侧微白高光边，在自然底图上构筑安静清晰的中性悬浮层。',
+  explanation: '像隔着一块细腻的建筑磨砂玻璃看窗外砂岩，自然冷暖光影还在流动，但杂乱纹理被柔化，玻璃表面的文字依然锐利耐看。',
+  tags: ['磨砂面板', 'backdrop-filter', '毛玻璃', 'Frosted Glass', 'Acrylic', '中性玻璃', '可读浮层'],
+  references: {
+    web: { keyword: 'backdrop-filter: blur(16px) saturate(1.2) · @supports & prefers-reduced-transparency' },
+    flutter: { keyword: 'ClipRRect + BackdropFilter(ImageFilter.blur(sigmaX: 16, sigmaY: 16))' },
+    swiftui: { keyword: '.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))' },
+    compose: { keyword: 'Haze / RenderEffect.createBlurEffect + Surface(color = Black.copy(alpha = 0.5f))' },
+  },
   prompt: {
     requirements: [
-      '使用 backdrop-filter: blur(12px–20px) saturate(140%–180%) 仅模糊面板背后的动态图层，保持前景图标与文字锐利清晰。',
-      '叠加低透明度表面着色层与 1px 内外高光描边（border + inset top highlight），确保在明暗混杂背景下文字对比度达到 WCAG AA 标准。',
-      '通过 @supports 与 @media (prefers-reduced-transparency: reduce) 为不支持模糊或开启减少透明度的用户自动降级为高对比不透明表面。',
+      '使用 backdrop-filter: blur(12px–22px) saturate(115%–130%) 仅柔化面板背后的自然底图，前景文字与图标保持 100% 锐利。',
+      '表面着色采用克制深炭灰 rgba(24, 24, 27, 0.52) 配合 1px rgba(255, 255, 255, 0.28) 边框与顶部内高光，杜绝刺眼霓虹色块背景。',
+      '通过 @supports 与 @media (prefers-reduced-transparency: reduce) 自动降级为 #1c1917 不透明高对比卡片。',
     ],
     acceptance: [
-      '移动或改变底层色块时，玻璃区域中的模糊光影随底层内容实时变化。',
-      '在不支持 backdrop-filter 或开启减少透明度时，面板文字与交互按钮仍清晰可读。',
+      '拖动模糊半径滑块从 0px 到 24px 时，底层砂岩细节连续柔化，无边缘溢色。',
+      '开启减少透明度系统偏好时，面板自动回退为实心深灰表面且文字清晰可读。',
     ],
   },
   preview: {
-    hint: '拖动滑块调整模糊半径，观察玻璃下方色块与线条的通透变化。',
+    hint: '拖动滑块调整模糊半径（0–24px），观察自然砂岩底图透过中性磨砂层的通透变化。',
     styles: `
       .frost-sample { max-width: 23rem; }
       .frost-frame {
         position: relative; display: grid; place-items: center; width: 100%; height: 11.5rem;
-        isolation: isolate; overflow: clip; border-radius: var(--radius-md);
+        isolation: isolate; overflow: clip; border-radius: var(--radius-lg);
         border: 1px solid var(--stage-rule); background: var(--stage-deep);
-        box-shadow: 0 14px 28px rgba(2, 6, 23, 0.35);
       }
-      .frost-orb, .frost-disc, .frost-line { position: absolute; z-index: -1; }
-      .frost-orb { left: 10%; top: 8%; width: 8rem; height: 8rem; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #ec4899); }
-      .frost-disc { right: 11%; top: 30%; width: 6.5rem; height: 6.5rem; border-radius: 50%; background: linear-gradient(135deg, #10b981, #38bdf8); }
-      .frost-line { left: 18%; right: 12%; top: 68%; height: 2px; background: rgba(248, 250, 252, 0.7); transform: rotate(-16deg); }
+      .frost-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
       .frost-pane {
         display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5);
-        width: min(82%, 15.5rem); min-height: 5.25rem; border-radius: var(--radius-lg);
-        border: 1px solid rgba(255, 255, 255, 0.32);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 12px 24px rgba(2, 6, 23, 0.35);
-        background: rgba(15, 23, 42, 0.56); color: var(--light);
+        width: min(84%, 16.5rem); min-height: 5.25rem; border-radius: var(--radius-lg);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 12px 26px rgba(0, 0, 0, 0.36);
+        background: rgba(24, 24, 27, 0.56); color: var(--light);
       }
       @supports (backdrop-filter: blur(1px)) {
-        .frost-pane { background: rgba(15, 23, 42, 0.44); backdrop-filter: blur(var(--blur)) saturate(1.55); }
+        .frost-pane { background: rgba(24, 24, 27, 0.48); backdrop-filter: blur(var(--blur)) saturate(1.2); }
       }
-      @media (prefers-reduced-transparency: reduce) { .frost-pane { background: var(--stage-deep); backdrop-filter: none; } }
+      @media (prefers-reduced-transparency: reduce) { .frost-pane { background: #18181b; backdrop-filter: none; } }
       .frost-label { display: grid; gap: var(--space-1); width: 100%; }
-      .frost-label input { margin: 0; min-height: 2rem; accent-color: #818cf8; }
+      .frost-label input { margin: 0; min-height: 2rem; accent-color: #f8fafc; }
     `,
     mount(host) {
       const stack = element('div', 'demo-stack frost-sample');
       const art = element('div', 'frost-frame');
+      const bg = element('img', 'frost-bg');
+      bg.src = canyon;
+      bg.alt = '';
       const pane = element('div', 'frost-pane');
-      const paneTitle = element('strong', '', '专注模式 · 磨砂浮层');
-      pane.append(icon('droplet'), paneTitle);
-      art.append(element('div', 'frost-orb'), element('div', 'frost-disc'), element('div', 'frost-line'), pane);
+      pane.append(icon('droplet'), element('strong', '', '专注模式 · 中性磨砂层'));
+      art.append(bg, pane);
+
       const label = element('label', 'frost-label');
       const value = element('span', 'demo-caption');
       const input = element('input');
       input.type = 'range';
       input.min = '0';
       input.max = '24';
-      input.value = '14';
-      input.setAttribute('aria-label', '模糊强度');
+      input.value = '16';
+      input.setAttribute('aria-label', '磨砂模糊强度');
       label.append(value, input);
       stack.append(art, label);
       host.append(stack);
@@ -74,7 +80,7 @@ export default {
       function draw(): void {
         animation?.cancel();
         pane.style.setProperty('--blur', `${input.value}px`);
-        value.textContent = `模糊半径 ${input.value} px`;
+        value.textContent = `磨砂模糊半径：${input.value} px`;
       }
       input.addEventListener('input', draw);
       draw();
@@ -83,8 +89,11 @@ export default {
           input.value = '18';
           draw();
           if (!window.matchMedia('(prefers-reduced-transparency: reduce)').matches) {
-            animation = play(pane, [{ backdropFilter: 'blur(0) saturate(1.55)' }, { backdropFilter: 'blur(18px) saturate(1.55)' }],
-              { duration: 500, easing: 'ease-out' });
+            animation = play(
+              pane,
+              [{ backdropFilter: 'blur(0px) saturate(1.2)' }, { backdropFilter: 'blur(18px) saturate(1.2)' }],
+              { duration: 500, easing: 'ease-out' },
+            );
           }
         },
         destroy() { animation?.cancel(); },

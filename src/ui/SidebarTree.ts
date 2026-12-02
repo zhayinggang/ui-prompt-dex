@@ -5,8 +5,6 @@ import { activeControlKey, button, element, restoreControlFocus, setButtonLabel 
 import { icon } from './icons';
 
 interface SidebarActions {
-  browseAll(): void;
-  browseFavorites(): void;
   selectDemo(key: DemoKey): void;
   addCustomDemo(): void;
 }
@@ -14,39 +12,26 @@ interface SidebarActions {
 interface SidebarState {
   readonly demos: readonly LibraryDemo[];
   readonly total: number;
-  readonly favoriteCount: number;
   readonly activeDemo: DemoKey | null;
-  readonly activeShortcut: 'all' | 'favorites' | null;
   readonly searching: boolean;
 }
 
 export function createSidebarTree(actions: SidebarActions) {
   const root = element('nav', 'sidebar-tree');
   root.setAttribute('aria-label', '词条目录');
-  const shortcuts = element('div', 'sidebar-shortcuts');
-  const all = button('全部词条', 'sidebar-link', 'grid');
-  const favorites = button('我的收藏', 'sidebar-link', 'star');
-  const total = element('span', 'sidebar-count');
-  const favoriteCount = element('span', 'sidebar-count');
-  total.setAttribute('aria-hidden', 'true');
-  favoriteCount.setAttribute('aria-hidden', 'true');
-  all.append(total);
-  favorites.append(favoriteCount);
-  all.addEventListener('click', actions.browseAll);
-  favorites.addEventListener('click', actions.browseFavorites);
-  shortcuts.append(all, favorites);
-
-  const catalog = element('div', 'sidebar-categories');
   const label = element('div', 'sidebar-section-label');
-  const fold = button('折叠全部分类', 'icon-button', 'collapse', true);
-  label.append(element('span', '', '分类目录'), fold);
+  const matches = element('span', 'sidebar-matches');
+  const fold = button('全部折叠', 'button button-quiet sidebar-fold');
+  label.append(matches, fold);
+  const catalog = element('div', 'sidebar-categories');
   const tree = element('ul', 'category-tree');
-  catalog.append(label, tree);
+  catalog.append(tree);
   const footer = element('div', 'sidebar-footer');
-  const add = button('新建词条', 'button button-secondary w-full', 'plus');
+  const keys = element('span', 'sidebar-keys', '↑ ↓ 切项 · / 搜索');
+  const add = button('新建词条', 'button button-quiet sidebar-add', 'plus');
   add.addEventListener('click', actions.addCustomDemo);
-  footer.append(add);
-  root.append(shortcuts, catalog, footer);
+  footer.append(keys, add);
+  root.append(label, catalog, footer);
 
   const expanded = new Set<string>();
   let state: SidebarState | undefined;
@@ -63,7 +48,7 @@ export function createSidebarTree(actions: SidebarActions) {
     const available = categories.filter(({ id }) => !state?.searching || demosByCategory.has(id));
     fold.disabled = !available.length;
     const hasExpanded = available.some(({ id }) => expanded.has(id));
-    setButtonLabel(fold, hasExpanded ? '折叠全部分类' : '展开全部分类', hasExpanded ? 'collapse' : 'expand', true);
+    setButtonLabel(fold, hasExpanded ? '全部折叠' : '全部展开');
 
     const groups = available.map((category) => {
       const entries = demosByCategory.get(category.id) ?? [];
@@ -73,10 +58,13 @@ export function createSidebarTree(actions: SidebarActions) {
       group.id = `category-entries-${category.id}`;
       group.hidden = !open;
       const section = button(category.name, 'sidebar-link category-toggle', category.icon);
+      const chevron = icon('right');
+      chevron.classList.add('category-chevron');
+      section.prepend(chevron);
       section.dataset.focusKey = category.id;
       section.setAttribute('aria-expanded', String(open));
       section.setAttribute('aria-controls', group.id);
-      section.append(element('span', 'sidebar-count', String(entries.length)), icon('right'));
+      section.append(element('span', 'sidebar-count', String(entries.length)));
       section.classList.toggle('contains-active', state?.activeDemo?.startsWith(`${category.id}/`) ?? false);
       section.addEventListener('click', () => {
         if (open) expanded.delete(category.id);
@@ -89,6 +77,11 @@ export function createSidebarTree(actions: SidebarActions) {
         const key = demoKey(demo);
         const entry = element('li');
         const control = button(demo.name, 'sidebar-entry');
+        if (demo.nameEn) {
+          const term = element('span', 'sidebar-term', demo.nameEn);
+          term.lang = 'en';
+          control.append(term);
+        }
         control.dataset.focusKey = key;
         if (key === state?.activeDemo) control.setAttribute('aria-current', 'page');
         control.addEventListener('click', () => actions.selectDemo(key));
@@ -113,23 +106,30 @@ export function createSidebarTree(actions: SidebarActions) {
     renderTree();
   });
 
+  function revealActive(): void {
+    const active = tree.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active?.getClientRects().length || !catalog.clientHeight) return;
+    const entry = active.getBoundingClientRect();
+    const viewport = catalog.getBoundingClientRect();
+    if (entry.top < viewport.top) catalog.scrollTop += entry.top - viewport.top;
+    else if (entry.bottom > viewport.bottom) catalog.scrollTop += entry.bottom - viewport.bottom;
+  }
+
   function update(next: SidebarState): void {
-    if (next.activeDemo && next.activeDemo !== state?.activeDemo) {
+    const activeChanged = next.activeDemo !== state?.activeDemo;
+    if (next.activeDemo && activeChanged) {
       const category = next.demos.find((demo) => demoKey(demo) === next.activeDemo)?.categoryId;
       if (category) expanded.add(category);
     }
     if (next.searching && (!state?.searching || next.demos !== state.demos)) {
       for (const demo of next.demos) expanded.add(demo.categoryId);
     }
-    const treeChanged = !state || state.demos !== next.demos || state.activeDemo !== next.activeDemo ||
-      state.searching !== next.searching;
+    const treeChanged = !state || state.demos !== next.demos || activeChanged || state.searching !== next.searching;
     state = next;
-    total.textContent = String(next.total);
-    favoriteCount.textContent = String(next.favoriteCount);
-    all.setAttribute('aria-current', next.activeShortcut === 'all' ? 'page' : 'false');
-    favorites.setAttribute('aria-current', next.activeShortcut === 'favorites' ? 'page' : 'false');
+    matches.textContent = `匹配 ${next.demos.length} / ${next.total} 项`;
     if (treeChanged) renderTree();
+    if (activeChanged) revealActive();
   }
 
-  return { root, update };
+  return { root, update, revealActive };
 }

@@ -1,6 +1,6 @@
 # UI Prompt Dex
 
-UI 交互词典。先试用转场、动效和组件，再把可复用的效果拼成面向目标技术栈的 AI Prompt。内置七个分类、十四个交互词条。
+UI 交互词典。先试用转场、动效和组件，再把可复用的效果拼成面向目标技术栈的 AI Prompt。词条由项目自动扫描注册。
 
 ## 开始使用
 
@@ -11,9 +11,9 @@ npm ci
 npm run dev
 ```
 
-- **工作台**可以重播和操作预览，查看大白话对照，选择目标技术栈并复制单条 Prompt。
+- **工作台**可以重播和操作预览，查看大白话与多端实现关键词。顶部可以切换目标技术栈，默认使用通用 UI。
 - **速查网格**支持中英文、关键词搜索、分类筛选和收藏筛选。按 `/` 或 `Ctrl / ⌘ + K` 聚焦搜索。
-- 将多个词条加入底部拼装条，在弹窗填写业务场景并复制组合 Prompt。输出包含技术约束、实现要求和验收标准。
+- 将多个词条加入底部拼装条，在弹窗选用场景模板或填写业务场景，再复制组合 Prompt。输出包含技术约束、实现要求和验收标准。
 - 通过目录底部的「新建词条」添加文本词条。收藏和自定义词条保存在当前浏览器的本地存储中。
 
 ## 构建和部署
@@ -35,7 +35,7 @@ npm run dev
 npm run new:demo -- motion/my-effect
 ```
 
-编辑 `src/demos/motion/my-effect.ts` 即可在工作台看到新词条。每个文件默认导出一个 `DemoDefinition`，注册器通过 Vite 的 `import.meta.glob` 扫描。新增分类在 `src/core/categories.ts` 声明，新增目标技术栈在 `src/core/platforms.ts` 声明。
+编辑 `src/demos/motion/my-effect.ts` 即可在工作台看到新词条。每个文件默认导出一个 `DemoDefinition`，注册器通过 Vite 的 `import.meta.glob` 扫描。新增分类在 `src/core/categories.ts` 声明，新增目标技术栈在 `src/core/platforms.ts` 声明。技术栈的 `references` 可按分类 ID 或 `分类/词条 ID` 配置实现关键词。
 
 让 AI 代写词条时可直接提供 [AI_DEMO_SPEC.md](./AI_DEMO_SPEC.md)。
 

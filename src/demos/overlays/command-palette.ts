@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons';
 
 export default {
   id: 'command-palette',
-  categoryId: 'components',
+  categoryId: 'overlays',
   name: '命令面板',
   nameEn: 'Command Palette (⌘K)',
   order: 30,

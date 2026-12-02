@@ -2,7 +2,7 @@ import './style.css';
 import { getCategory } from './core/categories';
 import { allDemosRoute, readRoute, routeHash } from './core/navigation';
 import type { Route } from './core/navigation';
-import { defaultPlatform, getPlatform } from './core/platforms';
+import { defaultPlatform, getPlatform, platforms } from './core/platforms';
 import { builtInDemos, searchDemos } from './core/registry';
 import { loadCustomDemos, loadFavorites, saveCustomDemos, saveFavorites } from './core/storage';
 import { demoKey } from './core/types';
@@ -12,12 +12,13 @@ import { createComposerModal } from './ui/ComposerModal';
 import { createCustomDemoModal } from './ui/CustomDemoModal';
 import { createSidebarTree } from './ui/SidebarTree';
 import { createWorkbenchView } from './ui/WorkbenchView';
-import { button, element, openableDialog } from './ui/dom';
+import { button, element, openableDialog, platformField } from './ui/dom';
 import { icon } from './ui/icons';
 
 const app = document.getElementById('app');
 if (!app) throw new Error('应用挂载节点不存在。');
 
+const featuredDemo: DemoKey = 'liquid-glass/scroll-edge';
 const builtInKeys = new Set(builtInDemos.map(demoKey));
 const favorites = loadFavorites();
 let selection = new Set<DemoKey>();
@@ -39,10 +40,13 @@ drawerToggle.setAttribute('aria-haspopup', 'dialog');
 drawerToggle.setAttribute('aria-expanded', 'false');
 const brand = element('a', 'brand');
 brand.href = '#';
-const mark = element('span', 'brand-mark');
-mark.append(icon('layers'));
+const mark = element('span', 'brand-mark', 'UI');
+mark.setAttribute('aria-hidden', 'true');
 const brandText = element('span', 'brand-text');
-brandText.append(element('strong', '', 'UI Prompt Dex'), element('span', '', '交互词典'));
+const brandTitle = element('span', 'brand-title');
+const brandCount = element('span', 'brand-count');
+brandTitle.append(element('strong', '', 'UI Prompt Dex'), brandCount);
+brandText.append(brandTitle, element('span', 'brand-description', '跨平台 UI 动效图鉴'));
 brand.append(mark, brandText);
 brandGroup.append(drawerToggle, brand);
 
@@ -51,8 +55,9 @@ const search = element('input');
 search.type = 'search';
 search.name = 'search';
 search.setAttribute('aria-label', '搜索词条');
+search.setAttribute('aria-keyshortcuts', '/ Control+K Meta+K');
 search.autocomplete = 'off';
-search.placeholder = '搜索词条、关键词…';
+search.placeholder = '搜大白话 / 术语 / 标签';
 const hotkey = element('kbd', 'search-key', '/');
 hotkey.setAttribute('aria-hidden', 'true');
 const clearSearch = button('清除搜索', 'icon-button search-clear', 'close', true);
@@ -62,8 +67,35 @@ const views = element('nav', 'view-switch');
 views.setAttribute('aria-label', '视图');
 const workbenchLink = button('工作台', 'view-button', 'workbench');
 const catalogLink = button('速查网格', 'view-button', 'grid');
+for (const control of [workbenchLink, catalogLink]) {
+  control.setAttribute('aria-label', control.textContent ?? '');
+  control.title = control.textContent ?? '';
+}
 views.append(workbenchLink, catalogLink);
-headerInner.append(brandGroup, searchBox, views);
+
+const platformPicker = element('div', 'header-platforms');
+const { field: platformFieldGroup, select: platformSelect } = platformField('header-platform', changePlatform);
+const platformButtons = new Map<string, HTMLButtonElement>();
+if (platforms.length <= 4) {
+  const group = element('div', 'platform-switch');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', '目标技术栈');
+  for (const stack of platforms) {
+    const control = button(stack.name, 'view-button');
+    control.addEventListener('click', () => changePlatform(stack.id));
+    platformButtons.set(stack.id, control);
+    group.append(control);
+  }
+  platformPicker.append(group);
+  platformPicker.classList.add('has-platform-switch');
+}
+platformPicker.append(platformFieldGroup);
+const headerFavorite = button('我的收藏', 'button button-secondary header-favorites favorite-button', 'star', true);
+const headerFavoriteCount = element('span', 'header-count');
+headerFavorite.append(headerFavoriteCount);
+const headerActions = element('div', 'header-actions');
+headerActions.append(headerFavorite);
+headerInner.append(brandGroup, searchBox, views, platformPicker, headerActions);
 header.append(headerInner);
 
 const layout = element('div', 'app-layout');
@@ -100,8 +132,6 @@ const changeCategory = (category: string) => navigate({ ...lastCatalog, category
 const browseCategory = (category: string) => navigate({ ...allDemosRoute, category }, { focus: true });
 
 const sidebar = createSidebarTree({
-  browseAll,
-  browseFavorites,
   selectDemo,
   addCustomDemo: () => {
     closeDrawer();
@@ -112,22 +142,20 @@ const sidebar = createSidebarTree({
   },
 });
 const workbench = createWorkbenchView({
-  browseAll,
   browseCategory,
   selectDemo,
   toggleFavorite,
   toggleSelected,
-  changePlatform,
   editCustomDemo: (demo) => editor.open(demo.categoryId, demo),
   announce,
 });
 const catalog = createCatalogGrid({
   changeCategory,
-  toggleFavorites: () => navigate({ ...lastCatalog, favoritesOnly: !lastCatalog.favoritesOnly }),
   clearFilters: browseAll,
   selectDemo,
   toggleFavorite,
   toggleSelected,
+  announce,
 });
 const composer = createComposerModal({
   removeDemo: (key) => {
@@ -141,6 +169,7 @@ const composer = createComposerModal({
   changePlatform,
 });
 const editor = createCustomDemoModal({ save: storeCustomDemo, remove: removeCustomDemo });
+headerActions.append(composer.trigger);
 main.append(workbench.root, catalog.root);
 app.append(skip, header, layout, composer.dock, live, notice, drawer, composer.dialog, editor.dialog);
 
@@ -166,10 +195,20 @@ function refreshComposer(): void {
 function render(): void {
   const current = route;
   const inCatalog = current.view === 'catalog';
+  layout.dataset.view = current.view;
   workbench.root.hidden = inCatalog;
   catalog.root.hidden = !inCatalog;
   workbenchLink.setAttribute('aria-current', inCatalog ? 'false' : 'page');
   catalogLink.setAttribute('aria-current', inCatalog ? 'page' : 'false');
+  brandCount.textContent = String(demos.length);
+  brandCount.title = `共 ${demos.length} 个词条`;
+  const favoriteCount = demos.filter((demo) => favorites.has(demoKey(demo))).length;
+  headerFavoriteCount.textContent = String(favoriteCount);
+  headerFavorite.title = `我的收藏（${favoriteCount} 项）`;
+  headerFavorite.setAttribute('aria-label', headerFavorite.title);
+  headerFavorite.setAttribute('aria-pressed', String(inCatalog && current.favoritesOnly));
+  platformSelect.value = platform.id;
+  for (const [id, control] of platformButtons) control.setAttribute('aria-pressed', String(id === platform.id));
   const query = inCatalog ? current.query : '';
   if (search.value !== query) search.value = query;
   clearSearch.hidden = !query;
@@ -179,14 +218,18 @@ function render(): void {
   let activeDemo: DemoKey | null = null;
   if (inCatalog) {
     lastCatalog = current;
-    const results = matches.filter((demo) => (
-      (!lastCatalog.category || demo.categoryId === lastCatalog.category) &&
-      (!lastCatalog.favoritesOnly || favorites.has(demoKey(demo)))
-    ));
-    catalog.update({ demos: results, route: current, favorites, selection });
+    const eligible = current.favoritesOnly ? matches.filter((demo) => favorites.has(demoKey(demo))) : matches;
+    const results = eligible.filter((demo) => !current.category || demo.categoryId === current.category);
+    const featuredIndex = results.findIndex((demo) => demoKey(demo) === featuredDemo);
+    const featured = results[featuredIndex];
+    if (featuredIndex > 0 && featured) {
+      results.splice(featuredIndex, 1);
+      results.unshift(featured);
+    }
+    catalog.update({ demos: results, matches: eligible, route: current, favorites, selection, platform });
     workbench.deactivate();
   } else {
-    const found = demos.findIndex((demo) => demoKey(demo) === current.demo);
+    const found = demos.findIndex((demo) => demoKey(demo) === (current.demo ?? featuredDemo));
     const index = found < 0 ? 0 : found;
     const demo = demos[index];
     activeDemo = demo ? demoKey(demo) : null;
@@ -195,6 +238,8 @@ function render(): void {
       demo,
       previous: demos[index - 1],
       next: demos[index + 1],
+      position: index + 1,
+      total: demos.length,
       favorite: !!activeDemo && favorites.has(activeDemo),
       selected: !!activeDemo && selection.has(activeDemo),
       platform,
@@ -204,9 +249,7 @@ function render(): void {
   sidebar.update({
     demos: matches,
     total: demos.length,
-    favoriteCount: demos.filter((demo) => favorites.has(demoKey(demo))).length,
     activeDemo,
-    activeShortcut: inCatalog ? (current.favoritesOnly ? 'favorites' : current.category || query ? null : 'all') : null,
     searching: !!query.trim(),
   });
 }
@@ -244,7 +287,9 @@ function toggleSelected(key: DemoKey): void {
 }
 
 function changePlatform(id: string): void {
-  platform = getPlatform(id);
+  const next = getPlatform(id);
+  if (next === platform) return;
+  platform = next;
   refreshComposer();
 }
 
@@ -275,7 +320,7 @@ function removeCustomDemo(key: DemoKey): void {
   refreshComposer();
 }
 
-const narrow = window.matchMedia('(max-width: 60rem)');
+const narrow = window.matchMedia('(width < 1024px)');
 function closeDrawer(): void {
   if (!drawer.open) return;
   drawerToggle.setAttribute('aria-expanded', 'false');
@@ -287,12 +332,14 @@ function positionSidebar(): void {
   else {
     closeDrawer();
     sidebarSlot.append(sidebar.root);
+    sidebar.revealActive();
   }
 }
 narrow.addEventListener('change', positionSidebar);
 drawerToggle.addEventListener('click', () => {
   drawer.showModal();
   drawerToggle.setAttribute('aria-expanded', 'true');
+  sidebar.revealActive();
 });
 drawer.addEventListener('close', () => drawerToggle.setAttribute('aria-expanded', 'false'));
 
@@ -307,6 +354,10 @@ brand.addEventListener('click', (event) => {
 });
 workbenchLink.addEventListener('click', () => navigate({ view: 'workbench', demo: lastDemo }, { focus: true }));
 catalogLink.addEventListener('click', () => navigate(lastCatalog, { focus: true }));
+headerFavorite.addEventListener('click', () => {
+  if (route.view === 'catalog' && route.favoritesOnly) browseAll();
+  else browseFavorites();
+});
 
 function updateSearch(): void {
   const basis = route.view === 'catalog' ? route : allDemosRoute;
@@ -322,20 +373,31 @@ clearSearch.addEventListener('click', () => {
   search.focus();
 });
 document.addEventListener('keydown', (event) => {
-  const target = event.target;
+  if (event.defaultPrevented || event.isComposing) return;
+  const target = event.composedPath()[0];
   const editing = target instanceof HTMLElement &&
     (target.isContentEditable || target.matches('input, textarea, select'));
   const shortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
-  if (!document.querySelector('dialog[open]') && (shortcut || (event.key === '/' && !editing))) {
+  const modal = document.querySelector('dialog[open]');
+  if (modal && modal !== drawer) return;
+  const modified = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
+  if (shortcut || (event.key === '/' && !editing && !modified)) {
     event.preventDefault();
+    closeDrawer();
     search.focus();
     search.select();
+    return;
   }
+  if (modal || editing || modified || route.view !== 'workbench') return;
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  if (event.composedPath().some((node) => node instanceof HTMLElement && node.classList.contains('preview-screen'))) return;
+  if (workbench.move(event.key === 'ArrowUp' ? 'previous' : 'next')) event.preventDefault();
 });
 
 window.addEventListener('hashchange', () => {
   const next = readRoute(window.location.hash);
   if (routeHash(next) === routeHash(route)) return;
+  closeDrawer();
   route = next;
   render();
 });

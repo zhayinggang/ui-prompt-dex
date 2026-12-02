@@ -3,7 +3,7 @@ import { element } from '../../ui/dom';
 
 export default {
   id: 'segmented-control',
-  categoryId: 'components',
+  categoryId: 'navigation',
   name: '分段控制器',
   nameEn: 'Segmented Control',
   order: 20,

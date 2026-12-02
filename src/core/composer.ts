@@ -1,3 +1,4 @@
+import { getPlatformReference } from './platforms';
 import type { DemoContent, PlatformDefinition } from './types';
 
 export interface ComposeOptions {
@@ -16,10 +17,10 @@ export function composePrompt({ demos, platform, scenario }: ComposeOptions): st
 
   for (const demo of demos) {
     const title = demo.nameEn ? `${demo.name}（${demo.nameEn}）` : demo.name;
+    lines.push('', `### ${title}`, demo.summary);
+    const reference = getPlatformReference(demo, platform);
+    if (reference) lines.push(`实现参考：${reference.keyword}`);
     lines.push(
-      '',
-      `### ${title}`,
-      demo.summary,
       '',
       '实现要求',
       ...demo.prompt.requirements.map((requirement) => `- ${requirement}`),

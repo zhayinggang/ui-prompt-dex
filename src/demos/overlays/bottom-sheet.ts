@@ -3,7 +3,7 @@ import { button, element } from '../../ui/dom';
 
 export default {
   id: 'bottom-sheet',
-  categoryId: 'components',
+  categoryId: 'overlays',
   name: '底部抽屉',
   nameEn: 'Bottom Sheet',
   order: 10,

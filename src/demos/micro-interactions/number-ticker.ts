@@ -4,7 +4,7 @@ import { motionEnabled } from '../../ui/preview';
 
 export default {
   id: 'number-ticker',
-  categoryId: 'motion',
+  categoryId: 'micro-interactions',
   name: '数字滚动计数器',
   nameEn: 'Number Ticker / Counter',
   order: 30,

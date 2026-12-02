@@ -28,6 +28,7 @@ const paths = {
   edit: '<path d="m14 6 4 4M5 19l4-.8L20 7l-4-4L5 14l-1 5Z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>',
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  'arrow-up-right': '<path d="M7 17 17 7M7 7h10v10"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 4-4 4 4 5-6 5 6"/>',
 } as const;
 
